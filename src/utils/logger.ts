@@ -1,11 +1,11 @@
 
 export const logger = {
   info(message: string): void {
-    console.log(`\x1b[36m[INFO]\x1b[0m ${message}`);
+    console.error(`\x1b[36m[INFO]\x1b[0m ${message}`);
   },
 
   success(message: string): void {
-    console.log(`\x1b[32m[SUCCESS]\x1b[0m ${message}`);
+    console.error(`\x1b[32m[SUCCESS]\x1b[0m ${message}`);
   },
 
   warn(message: string): void {
@@ -18,7 +18,7 @@ export const logger = {
 
   debug(message: string, verbose: boolean): void {
     if (verbose) {
-      console.log(`\x1b[90m[DEBUG]\x1b[0m ${message}`);
+      console.error(`\x1b[90m[DEBUG]\x1b[0m ${message}`);
     }
   },
 };
