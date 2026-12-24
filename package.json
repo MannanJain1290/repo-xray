@@ -7,7 +7,9 @@
     "test": "vitest run",
     "dev": "tsx src/cli/index.ts",
     "build": "tsc",
-    "start": "node dist/cli/index.js"
+    "start": "node dist/cli/index.js",
+    "build:dashboard": "npm --prefix dashboard run build",
+    "build:all": "npm run build && npm run build:dashboard"
   },
   "keywords": [],
   "author": "",

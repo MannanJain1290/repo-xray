@@ -1,7 +1,9 @@
 node_modules/
 dist/
 dashboard/dist/
+dashboard/node_modules/
 coverage/
 .env
 *.log
 .DS_Store
+graph.json
