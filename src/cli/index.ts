@@ -7,6 +7,8 @@ import { logger } from "../utils/logger.js";
 import type { CLIOptions, ScanConfig } from "../types/cli.js";
 import { scanRepository } from "../scanner/scanner.js";
 import { printScanSummary } from "../scanner/summary.js";
+import { parseRepository } from "../parser/parser.js";
+import { printParseSummary } from "../parser/summary.js";
 
 const packageJson = JSON.parse(
   readFileSync(
@@ -68,7 +70,20 @@ program
       const result = await scanRepository(config);
 
       printScanSummary(result);
+
       logger.success("Repository scanned successfully.");
+
+      const parsedResult = await parseRepository(
+        result,
+        config.verbose
+      );
+
+      printParseSummary(
+        parsedResult,
+        config.verbose
+      );
+
+      logger.success("Dependency analysis completed.");
     } catch (error) {
       logger.error(
         error instanceof Error ? error.message : String(error)
