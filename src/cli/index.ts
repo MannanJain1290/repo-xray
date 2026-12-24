@@ -5,6 +5,8 @@ import { readFileSync } from "node:fs";
 import { validatePath } from "../utils/validatePath.js";
 import { logger } from "../utils/logger.js";
 import type { CLIOptions, ScanConfig } from "../types/cli.js";
+import { scanRepository } from "../scanner/scanner.js";
+import { printScanSummary } from "../scanner/summary.js";
 
 const packageJson = JSON.parse(
   readFileSync(
@@ -36,7 +38,7 @@ program
   .option("--no-open", "Do not open browser automatically")
   .option("-i, --ignore <patterns...>", "Ignore file patterns", [])
   .option("-v, --verbose", "Enable verbose logging", false)
-  .action((directory: string, options: CLIOptions) => {
+  .action(async (directory: string, options: CLIOptions) => {
     try {
       const rootDir = validatePath(directory);
 
@@ -63,8 +65,10 @@ program
         config.verbose
       );
 
-      logger.success("CLI initialized successfully.");
-      logger.info("Repository scanner coming next.");
+      const result = await scanRepository(config);
+
+      printScanSummary(result);
+      logger.success("Repository scanned successfully.");
     } catch (error) {
       logger.error(
         error instanceof Error ? error.message : String(error)
@@ -74,4 +78,4 @@ program
     }
   });
 
-program.parse(process.argv);
+await program.parseAsync(process.argv);
