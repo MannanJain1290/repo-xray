@@ -12,6 +12,7 @@ import { printParseSummary } from "../parser/summary.js";
 import { buildGraph } from "../graph/builder.js";
 import { printGraphSummary } from "../graph/summary.js";
 import { analyzeImpact } from "../graph/impact.js";
+import { startServer } from "../server/index.js";
 
 const packageJson = JSON.parse(
   readFileSync(
@@ -45,67 +46,104 @@ program
   .option("-v, --verbose", "Enable verbose logging", false)
   .option("--impact <file>","Analyze the impact of modifying a file")
   .option("--json","Output repository graph as JSON",false)
-  
-.action(async (directory: string, options: CLIOptions) => {
-  try {
-    const rootDir = validatePath(directory);
+  .option("--cli-only","Analyze repository without starting dashboard",false)
+  .action(async (directory: string, options: CLIOptions) => {
+    try {
+      const rootDir = validatePath(directory);
 
-    const config: ScanConfig = {
-      rootDir,
-      port: options.port,
-      open: options.open,
-      ignore: options.ignore,
-      verbose: options.verbose,
-      impact: options.impact,
-      json: options.json,
-    };
+      const config: ScanConfig = {
+        rootDir,
+        port: options.port,
+        open: options.open,
+        ignore: options.ignore,
+        verbose: options.verbose,
+        impact: options.impact,
+        json: options.json,
+        cliOnly: options.cliOnly,
+      };
 
-    if (!config.json) {
-      console.log(`
-================================
-          REPO X-RAY
-================================
-      `);
-    }
+      if (!config.json) {
+        console.log(`
+  ================================
+            REPO X-RAY
+  ================================
+        `);
+      }
 
-    logger.info(`Repository: ${config.rootDir}`);
+      logger.info(`Repository: ${config.rootDir}`);
 
-    const result = await scanRepository(config);
+      const result = await scanRepository(config);
 
-    if (!config.json) {
-      printScanSummary(result);
-    }
+      if (!config.json) {
+        printScanSummary(result);
+      }
 
-    const parsedResult = await parseRepository(
-      result,
-      config.verbose
-    );
-
-    if (!config.json) {
-      printParseSummary(
-        parsedResult,
+      const parsedResult = await parseRepository(
+        result,
         config.verbose
       );
-    }
 
-    const graph = buildGraph(
-      result,
-      parsedResult
-    );
+      if (!config.json) {
+        printParseSummary(
+          parsedResult,
+          config.verbose
+        );
+      }
 
-    if (config.impact) {
-      const fileId = config.impact
-        .replace(/\\/g, "/")
-        .replace(/^\.\//, "");
-
-      const impact = analyzeImpact(
-        fileId,
-        graph.reverseAdjacency
+      const graph = buildGraph(
+        result,
+        parsedResult
       );
+
+      if (config.impact) {
+        const fileId = config.impact
+          .replace(/\\/g, "/")
+          .replace(/^\.\//, "");
+
+        const impact = analyzeImpact(
+          fileId,
+          graph.reverseAdjacency
+        );
+
+        if (config.json) {
+          console.log(
+            JSON.stringify(impact, null, 2)
+          );
+
+          return;
+        }
+
+        printGraphSummary(graph);
+
+        console.log("\nChange Impact Analysis");
+
+        console.table({
+          "Modified file": impact.fileId,
+          "Direct dependents":
+            impact.directDependents.length,
+          "Indirect dependents":
+            impact.indirectDependents.length,
+          "Total affected":
+            impact.totalAffected,
+          "Maximum depth":
+            impact.maxDepth,
+        });
+
+        console.log("\nAffected Files:");
+
+        console.table(
+          impact.affectedFiles.map((file) => ({
+            File: file,
+            Distance: impact.distances[file],
+          }))
+        );
+
+        return;
+      }
 
       if (config.json) {
         console.log(
-          JSON.stringify(impact, null, 2)
+          JSON.stringify(graph, null, 2)
         );
 
         return;
@@ -113,55 +151,27 @@ program
 
       printGraphSummary(graph);
 
-      console.log("\nChange Impact Analysis");
-
-      console.table({
-        "Modified file": impact.fileId,
-        "Direct dependents":
-          impact.directDependents.length,
-        "Indirect dependents":
-          impact.indirectDependents.length,
-        "Total affected":
-          impact.totalAffected,
-        "Maximum depth":
-          impact.maxDepth,
-      });
-
-      console.log("\nAffected Files:");
-
-      console.table(
-        impact.affectedFiles.map((file) => ({
-          File: file,
-          Distance: impact.distances[file],
-        }))
+      logger.success(
+        "Repository analysis completed."
       );
 
-      return;
-    }
-
-    if (config.json) {
-      console.log(
-        JSON.stringify(graph, null, 2)
+      if (!config.cliOnly) {
+        await startServer(graph, {
+          port: config.port,
+          open: config.open,
+          verbose: config.verbose,
+        });
+      }
+    } catch (error) {
+      logger.error(
+        error instanceof Error
+          ? error.message
+          : String(error)
       );
 
-      return;
+      process.exitCode = 1;
     }
-
-    printGraphSummary(graph);
-
-    logger.success(
-      "Repository analysis completed."
-    );
-  } catch (error) {
-    logger.error(
-      error instanceof Error
-        ? error.message
-        : String(error)
-    );
-
-    process.exitCode = 1;
-  }
-});
+  });
 
 
 await program.parseAsync(process.argv);

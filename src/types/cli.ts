@@ -1,4 +1,3 @@
-
 export interface CLIOptions {
   port: number;
   open: boolean;
@@ -6,6 +5,7 @@ export interface CLIOptions {
   verbose: boolean;
   impact?: string;
   json?: boolean;
+  cliOnly?: boolean;
 }
 
 export interface ScanConfig extends CLIOptions {
