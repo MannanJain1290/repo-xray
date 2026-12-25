@@ -7,3 +7,10 @@ coverage/
 *.log
 .DS_Store
 graph.json
+src/
+tests/
+examples/
+.github/
+.git/
+# NPM package archives
+*.tgz

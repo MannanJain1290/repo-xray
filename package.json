@@ -1,20 +1,61 @@
 {
-  "name": "repo-xray",
+  "name": "repovue",
   "version": "0.1.0",
-  "description": "Visualize and understand any JavaScript or TypeScript codebase",
+  "description": "Visualize, analyze and understand JavaScript and TypeScript codebases with interactive dependency graphs, folder architecture, circular dependency detection, impact analysis, repository health scoring and live monitoring.",
   "main": "dist/cli/index.js",
+  "type": "module",
+  "bin": {
+    "repovue": "dist/cli/index.js"
+  },
+  "files": [
+    "dist",
+    "dashboard/dist",
+    "README.md",
+    "LICENSE"
+  ],
   "scripts": {
     "test": "vitest run",
+    "test:watch": "vitest",
     "dev": "tsx src/cli/index.ts",
     "build": "tsc",
     "start": "node dist/cli/index.js",
     "build:dashboard": "npm --prefix dashboard run build",
-    "build:all": "npm run build && npm run build:dashboard"
+    "build:all": "npm run build && npm run build:dashboard",
+    "typecheck": "tsc --noEmit",
+    "prepublishOnly": "npm test && npm run build:all"
   },
-  "keywords": [],
-  "author": "",
+  "keywords": [
+    "repovue",
+    "codebase",
+    "code-visualization",
+    "dependency-graph",
+    "dependency-analysis",
+    "repository-analysis",
+    "repository-visualization",
+    "architecture",
+    "architecture-visualization",
+    "circular-dependencies",
+    "impact-analysis",
+    "static-analysis",
+    "code-health",
+    "code-quality",
+    "mermaid",
+    "javascript",
+    "typescript",
+    "developer-tools",
+    "cli",
+    "interactive-dashboard",
+    "live-monitoring",
+    "code-explorer"
+  ],
+  "author": "Mannan Jain",
   "license": "MIT",
-  "type": "module",
+  "engines": {
+    "node": "^22.12.0 || >=24.0.0"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
   "dependencies": {
     "@babel/parser": "^8.1.9",
     "@babel/traverse": "^8.1.8",
@@ -36,11 +77,5 @@
     "supertest": "^7.3.2",
     "tsx": "^4.23.16",
     "vitest": "^5.1.2"
-  },
-  "bin": {
-    "repo-xray": "dist/cli/index.js"
-  },
-  "engines": {
-    "node": "^22.12.0 || >=24.0.0"
   }
 }
