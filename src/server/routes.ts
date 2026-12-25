@@ -12,6 +12,22 @@ import {
   sendError,
 } from "./response.js";
 
+import {
+  findDependencyPath,
+} from "../graph/pathfinder.js";
+
+import {
+  buildArchitecture,
+} from "../graph/architecture.js";
+
+import {
+  analyzeHealth,
+} from "../graph/health.js";
+
+import {
+  exportMermaid,
+} from "../export/mermaid.js";
+
 export function createApiRouter(
   graph: RepositoryGraph
 ): Router {
@@ -52,6 +68,63 @@ export function createApiRouter(
 
   router.get("/cycles", (_req, res) => {
     sendSuccess(res, graph.cycles);
+  });
+
+  router.get("/path", (req, res) => {
+    const { from, to } = req.query;
+
+    if (
+      typeof from !== "string" ||
+      typeof to !== "string"
+    ) {
+      sendError(
+        res,
+        "Source and target are required"
+      );
+
+      return;
+    }
+
+    if (
+      !nodeMap.has(from) ||
+      !nodeMap.has(to)
+    ) {
+      sendError(res, "File not found", 404);
+      return;
+    }
+
+      sendSuccess(
+      res,
+      findDependencyPath(
+        from,
+        to,
+        graph.adjacency
+      )
+    );
+  });
+
+  router.get("/architecture", (req, res) => {
+    const depth = Number(
+      req.query.depth ?? 2
+    );
+
+    if (
+      !Number.isInteger(depth) ||
+      depth < 1 ||
+      depth > 10
+    ) {
+      sendError(res, "Invalid folder depth");
+      return;
+    }
+
+    sendSuccess(
+      res,
+      buildArchitecture(graph, depth)
+    );
+  });
+
+  router.get("/quality", (_req, res) => {
+    sendSuccess(res, analyzeHealth(graph));
   });
 
   router.get("/file", (req, res) => {
@@ -133,6 +206,19 @@ export function createApiRouter(
 
   router.use((_req, res) => {
     sendError(res, "API endpoint not found", 404);
+  });
+
+  router.get("/export/json", (_req, res) => {
+    res.attachment("repo-xray.json");
+    res.json(graph);
+  });
+
+  router.get("/export/mermaid", (_req, res) => {
+    res.attachment("repo-xray.mmd");
+
+    res.type("text/plain").send(
+      exportMermaid(graph)
+    );
   });
 
   return router;

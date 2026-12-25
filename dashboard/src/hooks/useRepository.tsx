@@ -20,22 +20,66 @@ export function useRepository() {
   const [error, setError] =
     useState<string | null>(null);
 
+  const [connected, setConnected] =
+    useState(false);
+
+  const [lastUpdated, setLastUpdated] =
+    useState<Date | null>(null);
+
   useEffect(() => {
     let active = true;
+    let requestId = 0;
 
-    api.getGraph()
-      .then((data) => {
-        if (active) setGraph(data);
-      })
-      .catch((error: Error) => {
-        if (active) setError(error.message);
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
+    async function refresh() {
+      const id = ++requestId;
+
+      try {
+        const data = await api.getGraph();
+
+        if (active && id === requestId) {
+          setGraph(data);
+          setError(null);
+          setLastUpdated(new Date());
+        }
+      } catch (error) {
+        if (active && id === requestId) {
+          setError(String(error));
+        }
+      } finally {
+        if (active && id === requestId) {
+          setLoading(false);
+        }
+      }
+    }
+
+    void refresh();
+
+    const events = new EventSource(
+      "/api/events"
+    );
+
+    events.addEventListener(
+      "connected",
+      () => {
+        setConnected(true);
+        void refresh();
+      }
+    );
+
+    events.addEventListener(
+      "graph-update",
+      () => {
+        void refresh();
+      }
+    );
+
+    events.onerror = () => {
+      setConnected(false);
+    };
 
     return () => {
       active = false;
+      events.close();
     };
   }, []);
 
@@ -43,5 +87,7 @@ export function useRepository() {
     graph,
     loading,
     error,
+    connected,
+    lastUpdated,
   };
 }

@@ -47,6 +47,7 @@ program
   .option("--impact <file>","Analyze the impact of modifying a file")
   .option("--json","Output repository graph as JSON",false)
   .option("--cli-only","Analyze repository without starting dashboard",false)
+  .option("--watch","Monitor repository changes live",false)
   .action(async (directory: string, options: CLIOptions) => {
     try {
       const rootDir = validatePath(directory);
@@ -60,6 +61,7 @@ program
         impact: options.impact,
         json: options.json,
         cliOnly: options.cliOnly,
+        watch: options.watch ?? false,
       };
 
       if (!config.json) {
@@ -156,11 +158,26 @@ program
       );
 
       if (!config.cliOnly) {
+
         await startServer(graph, {
           port: config.port,
           open: config.open,
           verbose: config.verbose,
+
+          watch: config.watch ?? false,
+          rootDir: config.rootDir,
+
+          rebuild: async () => {
+            const scanned =
+              await scanRepository(config);
+
+            const parsed =
+              await parseRepository(scanned);
+
+            return buildGraph(scanned, parsed);
+          },
         });
+
       }
     } catch (error) {
       logger.error(

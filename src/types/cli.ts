@@ -6,6 +6,7 @@ export interface CLIOptions {
   impact?: string;
   json?: boolean;
   cliOnly?: boolean;
+  watch?: boolean;
 }
 
 export interface ScanConfig extends CLIOptions {

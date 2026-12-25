@@ -7,6 +7,9 @@ import { fileURLToPath } from "node:url";
 import { createApiRouter } from "./routes.js";
 import { sendError } from "./response.js";
 
+import { GraphStore } from "./store.js";
+import { handleEvents } from "./events.js";
+
 import type {
   RepositoryGraph,
 } from "../types/graph.js";
@@ -16,9 +19,10 @@ import type {
 } from "express";
 
 export function createApp(
-  graph: RepositoryGraph
+  input: RepositoryGraph | GraphStore
 ) {
   const app = express();
+  const store = input instanceof GraphStore ? input : new GraphStore(input);
 
   app.disable("x-powered-by");
 
@@ -36,7 +40,27 @@ export function createApp(
     next();
   });
 
-  app.use("/api", createApiRouter(graph));
+  app.get("/api/events", (req, res) => {
+    handleEvents(req, res, store);
+  });
+
+  let routerVersion = store.getVersion();
+
+  let apiRouter = createApiRouter(
+    store.getGraph()
+  );
+
+  app.use("/api", (req, res, next) => {
+    if (routerVersion !== store.getVersion()) {
+      apiRouter = createApiRouter(
+        store.getGraph()
+      );
+
+      routerVersion = store.getVersion();
+    }
+
+    apiRouter(req, res, next);
+  });
 
   const currentDir = path.dirname(
     fileURLToPath(import.meta.url)
