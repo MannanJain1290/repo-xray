@@ -271,10 +271,24 @@ export default function App() {
         </p>
       )}
 
+      {/* Large repository performance warning */}
+      {graph.nodes.length > 1000 && !advanced && (
+        <div className="performance-warning">
+          <span>
+            Large repository detected ({graph.nodes.length.toLocaleString()} files).
+            Explore folder architecture for a simplified view.
+          </span>
+
+          <button onClick={() => setAdvanced(true)}>
+            Explore Folder Architecture
+          </button>
+        </div>
+      )}
+
       {/* Switch between advanced tools
           and the dependency graph */}
       {advanced ? (
-        <AdvancedTools
+  <AdvancedTools
           key={lastUpdated?.getTime() ?? 0}
           graph={graph}
           onSelect={selectFromAdvanced}

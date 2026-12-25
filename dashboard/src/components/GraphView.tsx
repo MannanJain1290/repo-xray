@@ -188,8 +188,9 @@ export function GraphView({
             !visibleIds.has(edge.source) ||
             !visibleIds.has(edge.target),
 
-          animated: Boolean(
-            original?.isCircular || highlighted
+          animated:
+            graph.nodes.length <= 1000 &&
+            Boolean(original?.isCircular || highlighted
           ),
 
           style: {
@@ -235,12 +236,13 @@ export function GraphView({
           onNodeClick={(_, node) =>
             onSelect(node.id)
           }
-          nodesConnectable={false}
-          deleteKeyCode={null}
           data-color-mode="dark"
           fitView
           minZoom={0.05}
           maxZoom={2}
+          onlyRenderVisibleElements={graph.nodes.length > 1000}
+          nodesConnectable={false}
+          deleteKeyCode={null}
         >
           <Background
             color="#334155"

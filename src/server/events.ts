@@ -6,11 +6,32 @@ import type {
 
 import type { GraphStore } from "./store.js";
 
+import { LIMITS } from "../config/limits.js";
+
+const clients = new WeakMap<GraphStore, number>();
+
 export function handleEvents(
   _req: Request,
   res: Response,
   store: GraphStore
 ): void {
+  const activeClients = clients.get(store) ?? 0;
+
+  if (activeClients >= LIMITS.MAX_SSE_CLIENTS) {
+    res.status(503).json({
+      success: false,
+      error: "Too many live connections",
+    });
+
+    return;
+  }
+
+  clients.set(store, activeClients + 1);
+
+  store.setMaxListeners(
+    LIMITS.MAX_SSE_CLIENTS + 5
+  );
+
   res.setHeader(
     "Content-Type",
     "text/event-stream"
@@ -21,25 +42,17 @@ export function handleEvents(
     "no-cache, no-transform"
   );
 
-  res.setHeader(
-    "Connection",
-    "keep-alive"
-  );
+  res.setHeader("Connection", "keep-alive");
 
   res.flushHeaders();
 
-  function send(
-    event: string,
-    data: unknown
-  ) {
+  function send(event: string, data: unknown) {
+    if (res.destroyed || res.writableEnded) return;
+
     res.write(
       `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`
     );
   }
-
-  send("connected", {
-    version: store.getVersion(),
-  });
 
   const onUpdate = (data: unknown) => {
     send("graph-update", data);
@@ -48,15 +61,23 @@ export function handleEvents(
   store.on("update", onUpdate);
 
   const heartbeat = setInterval(() => {
-    res.write(": heartbeat\n\n");
+    if (!res.destroyed && !res.writableEnded) {
+      res.write(": heartbeat\n\n");
+    }
   }, 15000);
 
-  res.on("close", () => {
+  res.once("close", () => {
     clearInterval(heartbeat);
 
-    store.removeListener(
-      "update",
-      onUpdate
+    store.removeListener("update", onUpdate);
+
+    clients.set(
+      store,
+      Math.max(0, (clients.get(store) ?? 1) - 1)
     );
+  });
+
+  send("connected", {
+    version: store.getVersion(),
   });
 }

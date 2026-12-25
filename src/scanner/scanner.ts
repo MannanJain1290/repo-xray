@@ -19,6 +19,8 @@ import type {
 import type { ScanConfig } from "../types/cli.js";
 
 import { logger } from "../utils/logger.js";
+import { processConcurrently } from "../utils/concurrency.js";
+import { LIMITS } from "../config/limits.js";
 
 function getLanguage(
   extension: string
@@ -62,6 +64,7 @@ export async function scanRepository(
     (extension) => `**/*${extension}`
   );
 
+  // Discover supported source files
   const discoveredFiles = await fg(patterns, {
     cwd: rootDir,
     ignore: DEFAULT_IGNORE_PATTERNS,
@@ -71,60 +74,97 @@ export async function scanRepository(
     followSymbolicLinks: false,
   });
 
+  // Apply ignore rules and preserve ordering
   const filteredFiles = discoveredFiles
     .filter((file) => !matcher.ignores(file))
     .sort();
 
-  const files: SourceFile[] = [];
+  // Process files using bounded concurrency
+  const results = await processConcurrently(
+    filteredFiles,
 
-  let totalLines = 0;
-  let totalSize = 0;
-
-  for (const relativePath of filteredFiles) {
-    const absolutePath = path.resolve(
-      rootDir,
+    async (
       relativePath
-    );
-
-    try {
-      const stats = await fs.stat(absolutePath);
-
-      const content = await fs.readFile(
-        absolutePath,
-        "utf-8"
+    ): Promise<SourceFile | null> => {
+      const absolutePath = path.resolve(
+        rootDir,
+        relativePath
       );
 
-      const extension = path.extname(relativePath);
-      const lines = countLines(content);
+      try {
+        const stats = await fs.lstat(absolutePath);
 
-      const file: SourceFile = {
-        id: relativePath,
-        name: path.basename(relativePath),
-        absolutePath,
-        relativePath,
-        extension,
-        language: getLanguage(extension),
-        size: stats.size,
-        lines,
-      };
+        // Skip symbolic links and non-regular files
+        if (!stats.isFile()) {
+          return null;
+        }
 
-      files.push(file);
+        // Skip oversized source files
+        if (stats.size > LIMITS.MAX_FILE_SIZE) {
+          logger.warn(
+            `Skipping oversized file: ${relativePath}`
+          );
 
-      totalLines += lines;
-      totalSize += stats.size;
+          return null;
+        }
 
-      logger.debug(
-        `Scanned: ${relativePath}`,
-        verbose
-      );
-    } catch (error) {
-      logger.warn(
-        `Unable to read file: ${relativePath}`
-      );
+        const content = await fs.readFile(
+          absolutePath,
+          "utf-8"
+        );
 
-      logger.debug(String(error), verbose);
-    }
-  }
+        const extension = path
+          .extname(relativePath)
+          .toLowerCase();
+
+        const lines = countLines(content);
+
+        const file: SourceFile = {
+          id: relativePath,
+          name: path.basename(relativePath),
+          absolutePath,
+          relativePath,
+          extension,
+          language: getLanguage(extension),
+          size: stats.size,
+          lines,
+        };
+
+        logger.debug(
+          `Scanned: ${relativePath}`,
+          verbose
+        );
+
+        return file;
+      } catch (error) {
+        logger.warn(
+          `Unable to read file: ${relativePath}`
+        );
+
+        logger.debug(String(error), verbose);
+
+        return null;
+      }
+    },
+
+    LIMITS.FILE_CONCURRENCY
+  );
+
+  // Remove skipped and unreadable files
+  const files = results.filter(
+    (file): file is SourceFile => file !== null
+  );
+
+  // Calculate repository statistics
+  const totalLines = files.reduce(
+    (sum, file) => sum + file.lines,
+    0
+  );
+
+  const totalSize = files.reduce(
+    (sum, file) => sum + file.size,
+    0
+  );
 
   return {
     rootDir,

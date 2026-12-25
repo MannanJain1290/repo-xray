@@ -121,4 +121,22 @@ describe("Change Impact Analysis", () => {
 
     expect(result.totalAffected).toBe(3);
   });
+
+  it("handles a deep graph without stack overflow", () => {
+  const adjacency: Record<string, string[]> =
+    Object.create(null);
+
+  const total = 20000;
+
+  for (let i = 0; i < total; i++) {
+    adjacency[`file-${i}`] =
+      i === total - 1
+        ? []
+        : [`file-${i + 1}`];
+  }
+
+  expect(
+    detectCircularDependencies(adjacency)
+  ).toEqual([]);
+  });
 });

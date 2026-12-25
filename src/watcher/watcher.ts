@@ -65,10 +65,10 @@ export function watchRepository({
 
   const watcher = chokidar.watch(rootDir, {
     ignoreInitial: true,
-
+    followSymlinks: false,
     ignored: (filePath) =>
-      /(^|[\\/])(?:node_modules|\.git|dist|build|coverage)([\\/]|$)/
-        .test(filePath),
+      /(^|[\\/])(?:node_modules|\.git|dist|build|coverage|\.next|\.nuxt|\.cache|\.turbo|vendor|out)([\\/]|$)/
+      .test(filePath),
 
     awaitWriteFinish: {
       stabilityThreshold: 300,
@@ -80,13 +80,20 @@ export function watchRepository({
     /\.(js|jsx|ts|tsx|mjs|cjs|mts|cts|json)$/i;
 
   watcher.on("all", (event, filePath) => {
-    if (
+  const isRelevantFile =
+    supportedExtension.test(filePath) ||
+    /(^|[\\/])\.gitignore$/.test(filePath);
+
+  if (
+    (
       ["add", "change", "unlink"].includes(event) &&
-      supportedExtension.test(filePath)
-    ) {
-      schedule();
-    }
-  });
+      isRelevantFile
+    ) ||
+    event === "unlinkDir"
+  ) {
+    schedule();
+  }
+});
 
   watcher.on("error", (error) => {
     logger.error(String(error));

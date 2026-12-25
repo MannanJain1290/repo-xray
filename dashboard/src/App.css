@@ -477,3 +477,25 @@ h3 {
     grid-template-columns: 1fr;
   }
 }
+
+.performance-warning {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 10px 16px;
+  background: #292313;
+  border-bottom: 1px solid #66501c;
+  color: #fbbf24;
+  font-size: 13px;
+}
+
+.performance-warning button {
+  border: 1px solid #66501c;
+  background: transparent;
+  color: #fbbf24;
+  padding: 7px 12px;
+  border-radius: 6px;
+  cursor: pointer;
+}

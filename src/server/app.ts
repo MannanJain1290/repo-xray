@@ -18,10 +18,21 @@ import type {
   ErrorRequestHandler,
 } from "express";
 
+import {
+  securityHeaders,
+  validateLocalRequest,
+} from "./security.js";
+
 export function createApp(
   input: RepositoryGraph | GraphStore
 ) {
   const app = express();
+  app.set("trust proxy", false);
+
+  app.disable("x-powered-by");
+
+  app.use(validateLocalRequest);
+  app.use(securityHeaders);
   const store = input instanceof GraphStore ? input : new GraphStore(input);
 
   app.disable("x-powered-by");
